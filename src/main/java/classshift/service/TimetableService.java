@@ -52,8 +52,12 @@ public class TimetableService {
 
     /** ChangeItem can target only the original weekly occurrence, never an earlier change. */
     public boolean isUnchanged(AffectedLesson affected) {
+        return isUnchanged(affected, getTimetable(affected.getOriginalDate()));
+    }
+
+    boolean isUnchanged(AffectedLesson affected, List<ScheduledLesson> day) {
         Lesson original = affected.getLesson();
-        for (ScheduledLesson scheduled : getTimetable(affected.getOriginalDate())) {
+        for (ScheduledLesson scheduled : day) {
             if (scheduled.matches(affected)) {
                 Lesson current = scheduled.getLesson();
                 return !scheduled.isChanged()
