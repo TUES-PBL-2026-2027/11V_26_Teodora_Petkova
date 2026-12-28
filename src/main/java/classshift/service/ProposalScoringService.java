@@ -12,6 +12,13 @@ import classshift.model.*;
  * An unchanged day contributes zero. Improvements can reduce the total below zero.
  */
 public class ProposalScoringService {
+    /** Distinguishes an ineligible proposal from unrelated errors during scoring. */
+    public static class InvalidProposalException extends IllegalArgumentException {
+        private InvalidProposalException(String message) {
+            super(message);
+        }
+    }
+
     private static final int PREFERRED_CANCELLATION = 100;
     private static final int OPTIONAL_CANCELLATION = 0;
     private static final int INTERNAL_GAP = 30;
@@ -29,11 +36,11 @@ public class ProposalScoringService {
         this.validator = validator;
     }
 
-    /** @throws IllegalArgumentException if the proposal is invalid or no longer pending */
+    /** @throws InvalidProposalException if the proposal is invalid or no longer pending */
     public ProposalScore score(Proposal proposal) {
         ValidationResult validation = validator.validate(proposal);
         if (!validation.isValid()) {
-            throw new IllegalArgumentException(String.join(" ", validation.getErrors()));
+            throw new InvalidProposalException(String.join(" ", validation.getErrors()));
         }
 
         int cancellations = 0;
@@ -75,6 +82,6 @@ public class ProposalScoringService {
         if (priority == LessonPriority.OPTIONAL) {
             return OPTIONAL_CANCELLATION;
         }
-        throw new IllegalArgumentException("A required lesson cannot be cancelled");
+        throw new InvalidProposalException("A required lesson cannot be cancelled");
     }
 }
