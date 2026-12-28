@@ -1,9 +1,11 @@
 package classshift.service;
 
+import classshift.WorkingWeek;
 import classshift.model.*;
 import classshift.repository.memory.InMemoryAbsenceRepository;
 import classshift.repository.memory.InMemoryLessonRepository;
 import classshift.repository.memory.InMemoryProposalRepository;
+import classshift.repository.memory.InMemoryTeacherAvailabilityRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -20,7 +22,9 @@ class ProposalScoringServiceTest {
     private final InMemoryProposalRepository proposals = new InMemoryProposalRepository();
     private final InMemoryAbsenceRepository absences = new InMemoryAbsenceRepository();
     private final TimetableService timetable = new TimetableService(lessons, proposals);
-    private final ProposalValidator validator = new ProposalValidator(timetable, absences);
+    private final InMemoryTeacherAvailabilityRepository workingHours = new InMemoryTeacherAvailabilityRepository();
+    private final AvailabilityService availability = new AvailabilityService(timetable, absences, workingHours);
+    private final ProposalValidator validator = new ProposalValidator(timetable, availability);
     private final TimetableMetricsService metrics = new TimetableMetricsService(timetable, validator);
     private final ProposalScoringService scoring = new ProposalScoringService(metrics, validator);
     private final Lesson first = lesson("English", group, monday, 1);
@@ -29,12 +33,15 @@ class ProposalScoringServiceTest {
     private final Teacher substitute = new Teacher("T1", "Ivan");
 
     private Lesson lesson(String id, SchoolClass schoolClass, LocalDate date, int start) {
-        return new Lesson(id, date.getDayOfWeek(), new Teacher("T" + id, id), new Subject("S" + id, id),
+        Teacher teacher = new Teacher("T" + id, id);
+        WorkingWeek.configure(workingHours, teacher);
+        return new Lesson(id, date.getDayOfWeek(), teacher, new Subject("S" + id, id),
                 schoolClass, new Room("R" + id, id), List.of(new Period(start), new Period(start + 1)));
     }
 
     @BeforeEach
     void setUp() {
+        WorkingWeek.configure(workingHours, substitute);
         lessons.save(first);
         lessons.save(math);
         lessons.save(last);

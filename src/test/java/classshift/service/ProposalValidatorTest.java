@@ -1,9 +1,11 @@
 package classshift.service;
 
+import classshift.WorkingWeek;
 import classshift.model.*;
 import classshift.repository.memory.InMemoryAbsenceRepository;
 import classshift.repository.memory.InMemoryLessonRepository;
 import classshift.repository.memory.InMemoryProposalRepository;
+import classshift.repository.memory.InMemoryTeacherAvailabilityRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -44,10 +46,13 @@ class ProposalValidatorTest {
     private final InMemoryProposalRepository proposals = new InMemoryProposalRepository();
     private final InMemoryAbsenceRepository absences = new InMemoryAbsenceRepository();
     private final TimetableService timetable = new TimetableService(lessons, proposals);
-    private final ProposalValidator validator = new ProposalValidator(timetable, absences);
+    private final InMemoryTeacherAvailabilityRepository workingHours = new InMemoryTeacherAvailabilityRepository();
+    private final AvailabilityService availability = new AvailabilityService(timetable, absences, workingHours);
+    private final ProposalValidator validator = new ProposalValidator(timetable, availability);
 
     @BeforeEach
     void setUp() {
+        WorkingWeek.configure(workingHours, maria, ivan, elena);
         lessons.save(math);
         lessons.save(language);
     }
@@ -276,7 +281,7 @@ class ProposalValidatorTest {
     private ProposalValidator validatorOn(LocalDate today) {
         ZoneId zone = ZoneId.of("Europe/Sofia");
         Clock clock = Clock.fixed(today.atStartOfDay(zone).toInstant(), zone);
-        return new ProposalValidator(timetable, absences, clock);
+        return new ProposalValidator(timetable, availability, clock);
     }
 
     @Test

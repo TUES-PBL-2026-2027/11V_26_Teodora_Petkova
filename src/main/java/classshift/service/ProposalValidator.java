@@ -1,7 +1,6 @@
 package classshift.service;
 
 import classshift.model.*;
-import classshift.repository.AbsenceRepository;
 import classshift.strategy.SchedulingStrategy;
 
 import java.time.Clock;
@@ -17,16 +16,16 @@ import java.util.TreeSet;
 
 public class ProposalValidator {
     private final TimetableService timetable;
-    private final AbsenceRepository absences;
+    private final AvailabilityService availability;
     private final Clock clock;
 
-    public ProposalValidator(TimetableService timetable, AbsenceRepository absences) {
-        this(timetable, absences, Clock.systemDefaultZone());
+    public ProposalValidator(TimetableService timetable, AvailabilityService availability) {
+        this(timetable, availability, Clock.systemDefaultZone());
     }
 
-    public ProposalValidator(TimetableService timetable, AbsenceRepository absences, Clock clock) {
+    public ProposalValidator(TimetableService timetable, AvailabilityService availability, Clock clock) {
         this.timetable = timetable;
-        this.absences = absences;
+        this.availability = availability;
         this.clock = clock;
     }
 
@@ -130,20 +129,19 @@ public class ProposalValidator {
         if (firstNew == day.size()) {
             return;
         }
-        List<Absence> registered = absences.findByDate(date);
         for (int i = firstNew; i < day.size(); i++) {
             ScheduledLesson proposed = day.get(i);
             String key = occurrence(proposed.getLesson(), proposed.getOriginalDate());
             if (!validPeriods(proposed)) {
                 errors.add("Invalid duration or periods for " + key + ".");
             }
-            for (Absence absence : registered) {
-                if (absence.getTeacher().equals(proposed.getTeacher())
-                        && AvailabilityService.overlaps(absence.getPeriods(), proposed.getPeriods())) {
-                    errors.add("Teacher " + proposed.getTeacher().getName() + " is absent on " + date
-                            + " for lesson " + key + ".");
-                    break;
-                }
+            Teacher teacher = proposed.getTeacher();
+            if (!availability.isWithinWorkingHours(teacher, date, proposed.getPeriods())) {
+                errors.add("Teacher " + teacher.getName() + " is outside configured working hours on "
+                        + date + " for lesson " + key + ".");
+            }
+            if (availability.isTeacherAbsent(teacher, date, proposed.getPeriods())) {
+                errors.add("Teacher " + teacher.getName() + " is absent on " + date + " for lesson " + key + ".");
             }
             // Earlier entries include all retained lessons and the preceding proposals.
             // Each pair involving a new lesson is checked exactly once.

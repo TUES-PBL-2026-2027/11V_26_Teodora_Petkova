@@ -1,9 +1,12 @@
 package classshift.strategy;
 
+import classshift.WorkingWeek;
 import classshift.model.*;
 import classshift.repository.memory.InMemoryAbsenceRepository;
 import classshift.repository.memory.InMemoryLessonRepository;
 import classshift.repository.memory.InMemoryProposalRepository;
+import classshift.repository.memory.InMemoryTeacherAvailabilityRepository;
+import classshift.service.AvailabilityService;
 import classshift.service.ProposalValidator;
 import classshift.service.TimetableService;
 import org.junit.jupiter.api.BeforeEach;
@@ -38,6 +41,8 @@ class SwapStrategyTest {
     private final InMemoryAbsenceRepository absences = new InMemoryAbsenceRepository();
     private final InMemoryProposalRepository proposals = new InMemoryProposalRepository();
     private final TimetableService timetable = new TimetableService(lessons, proposals);
+    private final InMemoryTeacherAvailabilityRepository workingHours = new InMemoryTeacherAvailabilityRepository();
+    private final AvailabilityService availability = new AvailabilityService(timetable, absences, workingHours);
     private final LocalDate tuesday = monday.plusDays(1);
     private final LocalDate friday = monday.plusDays(4);
     private final SchedulingStrategy strategy = strategyOn(monday);
@@ -45,11 +50,12 @@ class SwapStrategyTest {
     private SwapStrategy strategyOn(LocalDate today) {
         ZoneId zone = ZoneId.of("Europe/Sofia");
         Clock clock = Clock.fixed(today.atStartOfDay(zone).toInstant(), zone);
-        return new SwapStrategy(timetable, new ProposalValidator(timetable, absences), clock);
+        return new SwapStrategy(timetable, new ProposalValidator(timetable, availability), clock);
     }
 
     @BeforeEach
     void setUp() {
+        WorkingWeek.configure(workingHours, maria, ivan, elena);
         lessons.save(math);
     }
 

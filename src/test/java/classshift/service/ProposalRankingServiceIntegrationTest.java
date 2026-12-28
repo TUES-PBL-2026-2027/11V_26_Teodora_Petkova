@@ -1,5 +1,6 @@
 package classshift.service;
 
+import classshift.WorkingWeek;
 import classshift.model.*;
 import classshift.repository.memory.*;
 import classshift.strategy.*;
@@ -25,8 +26,9 @@ class ProposalRankingServiceIntegrationTest {
     private final InMemoryProposalRepository proposals = new InMemoryProposalRepository();
     private final InMemoryAbsenceRepository absences = new InMemoryAbsenceRepository();
     private final TimetableService timetable = new TimetableService(lessons, proposals);
-    private final ProposalValidator validator = new ProposalValidator(timetable, absences);
-    private final AvailabilityService availability = new AvailabilityService(timetable, absences);
+    private final InMemoryTeacherAvailabilityRepository workingHours = new InMemoryTeacherAvailabilityRepository();
+    private final AvailabilityService availability = new AvailabilityService(timetable, absences, workingHours);
+    private final ProposalValidator validator = new ProposalValidator(timetable, availability);
     private final TimetableMetricsService metrics = new TimetableMetricsService(timetable, validator);
     private final ProposalScoringService scoring = new ProposalScoringService(metrics, validator);
     private final ProposalRankingService ranking = new ProposalRankingService(scoring);
@@ -39,6 +41,7 @@ class ProposalRankingServiceIntegrationTest {
     private Lesson add(String id, SchoolClass schoolClass, LocalDate date, List<Period> periods) {
         Lesson lesson = new Lesson(id, date.getDayOfWeek(), new Teacher("T" + id, id), new Subject("S" + id, id),
                 schoolClass, new Room("R" + id, id), periods);
+        WorkingWeek.configure(workingHours, lesson.getTeacher());
         lessons.save(lesson);
         teachers.save(lesson.getTeacher());
         return lesson;

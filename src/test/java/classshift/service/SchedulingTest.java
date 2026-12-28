@@ -1,5 +1,6 @@
 package classshift.service;
 
+import classshift.WorkingWeek;
 import classshift.model.*;
 import classshift.repository.memory.*;
 import classshift.strategy.SchedulingStrategy;
@@ -40,14 +41,16 @@ class SchedulingTest {
     private final InMemoryTeacherRepository teachers = new InMemoryTeacherRepository();
     private final InMemoryAbsenceRepository absences = new InMemoryAbsenceRepository();
     private final TimetableService timetable = new TimetableService(lessons, proposals);
-    private final AvailabilityService availability = new AvailabilityService(timetable, absences);
+    private final InMemoryTeacherAvailabilityRepository workingHours = new InMemoryTeacherAvailabilityRepository();
+    private final AvailabilityService availability = new AvailabilityService(timetable, absences, workingHours);
     private final AffectedLessonService detection = new AffectedLessonService(lessons, proposals);
     private final Clock clock = Clock.fixed(monday.atStartOfDay().toInstant(ZoneOffset.UTC), ZoneOffset.UTC);
-    private final ProposalValidator validator = new ProposalValidator(timetable, absences);
+    private final ProposalValidator validator = new ProposalValidator(timetable, availability);
     private final SubstitutionStrategy strategy = new SubstitutionStrategy(teachers, timetable, availability, clock);
 
     @BeforeEach
     void setUp() {
+        WorkingWeek.configure(workingHours, maria, ivan, elena);
         lessons.save(math);
         teachers.save(maria);
         teachers.save(ivan);

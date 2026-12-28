@@ -1,9 +1,11 @@
 package classshift.service;
 
+import classshift.WorkingWeek;
 import classshift.model.*;
 import classshift.repository.memory.InMemoryAbsenceRepository;
 import classshift.repository.memory.InMemoryLessonRepository;
 import classshift.repository.memory.InMemoryProposalRepository;
+import classshift.repository.memory.InMemoryTeacherAvailabilityRepository;
 import org.junit.jupiter.api.Test;
 
 import java.time.LocalDate;
@@ -21,7 +23,9 @@ class TimetableMetricsServiceTest {
     private final InMemoryProposalRepository proposals = new InMemoryProposalRepository();
     private final InMemoryAbsenceRepository absences = new InMemoryAbsenceRepository();
     private final TimetableService timetable = new TimetableService(lessons, proposals);
-    private final ProposalValidator validator = new ProposalValidator(timetable, absences);
+    private final InMemoryTeacherAvailabilityRepository workingHours = new InMemoryTeacherAvailabilityRepository();
+    private final AvailabilityService availability = new AvailabilityService(timetable, absences, workingHours);
+    private final ProposalValidator validator = new ProposalValidator(timetable, availability);
     private final TimetableMetricsService metrics = new TimetableMetricsService(timetable, validator);
 
     private Lesson add(String id, SchoolClass schoolClass, LocalDate date, int... numbers) {
@@ -31,6 +35,7 @@ class TimetableMetricsServiceTest {
         }
         Lesson lesson = new Lesson(id, date.getDayOfWeek(), new Teacher("T" + id, id), new Subject("S" + id, id),
                 schoolClass, new Room("R" + id, id), periods);
+        WorkingWeek.configure(workingHours, lesson.getTeacher());
         lessons.save(lesson);
         return lesson;
     }
@@ -193,7 +198,9 @@ class TimetableMetricsServiceTest {
     @Test
     void substitutionPreservesOccupiedPeriods() {
         Lesson math = add("Math", group, monday, 3, 4);
-        Proposal cover = proposal(ChangeItem.substitute(source(math, monday), new Teacher("T2", "Ivan"),
+        Teacher substitute = new Teacher("T2", "Ivan");
+        WorkingWeek.configure(workingHours, substitute);
+        Proposal cover = proposal(ChangeItem.substitute(source(math, monday), substitute,
                 monday, math.getRoom(), new Period(3)));
         assertMetrics(metrics.calculateAfter(group, monday, cover), 1, 2, 3, 4, 0, 2);
     }

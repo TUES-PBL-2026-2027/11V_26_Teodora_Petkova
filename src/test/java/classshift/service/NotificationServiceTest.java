@@ -1,5 +1,6 @@
 package classshift.service;
 
+import classshift.WorkingWeek;
 import classshift.model.*;
 import classshift.repository.memory.*;
 import org.junit.jupiter.api.BeforeEach;
@@ -44,7 +45,9 @@ class NotificationServiceTest {
     private final InMemoryAbsenceRepository absences = new InMemoryAbsenceRepository();
     private final InMemoryNotificationRepository notifications = new InMemoryNotificationRepository();
     private final TimetableService timetable = new TimetableService(lessons, proposals);
-    private final ProposalValidator validator = new ProposalValidator(timetable, absences, clock);
+    private final InMemoryTeacherAvailabilityRepository workingHours = new InMemoryTeacherAvailabilityRepository();
+    private final AvailabilityService availability = new AvailabilityService(timetable, absences, workingHours);
+    private final ProposalValidator validator = new ProposalValidator(timetable, availability, clock);
     private final NotificationService service = new NotificationService(proposals, students, notifications);
     private final ProposalApprovalService approval = new ProposalApprovalService(proposals, validator, service);
     private final Period third = new Period(3);
@@ -54,12 +57,14 @@ class NotificationServiceTest {
     private AffectedLesson add(String name, SchoolClass schoolClass, LocalDate date, List<Period> periods) {
         Lesson lesson = new Lesson(name, date.getDayOfWeek(), new Teacher("T" + name, name),
                 new Subject("S" + name, name), schoolClass, room, periods);
+        WorkingWeek.configure(workingHours, lesson.getTeacher());
         lessons.save(lesson);
         return new AffectedLesson(lesson, date, LessonPriority.PREFERRED);
     }
 
     @BeforeEach
     void setUp() {
+        WorkingWeek.configure(workingHours, substitute);
         math = add("Математика", group, monday, middle);
         students.save(ana);
         students.save(ivan);

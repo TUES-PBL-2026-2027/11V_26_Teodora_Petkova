@@ -1,5 +1,6 @@
 package classshift.service;
 
+import classshift.WorkingWeek;
 import classshift.model.*;
 import classshift.repository.memory.*;
 import classshift.strategy.*;
@@ -25,8 +26,9 @@ class ProposalGeneratorIntegrationTest {
     private final InMemoryProposalRepository proposals = new InMemoryProposalRepository();
     private final InMemoryAbsenceRepository absences = new InMemoryAbsenceRepository();
     private final TimetableService timetable = new TimetableService(lessons, proposals);
-    private final AvailabilityService availability = new AvailabilityService(timetable, absences);
-    private final ProposalValidator validator = new ProposalValidator(timetable, absences);
+    private final InMemoryTeacherAvailabilityRepository workingHours = new InMemoryTeacherAvailabilityRepository();
+    private final AvailabilityService availability = new AvailabilityService(timetable, absences, workingHours);
+    private final ProposalValidator validator = new ProposalValidator(timetable, availability);
     private final SchedulingStrategy substitution = new SubstitutionStrategy(teachers, timetable, availability, clock);
     private final SchedulingStrategy swap = new SwapStrategy(timetable, validator, clock);
     private final SchedulingStrategy cancellation = new CancellationStrategy(timetable, validator, clock);
@@ -47,6 +49,8 @@ class ProposalGeneratorIntegrationTest {
 
     @BeforeEach
     void setUp() {
+        WorkingWeek.configure(workingHours, substitute, math.getTeacher(), first.getTeacher(), last.getTeacher(),
+                next.getTeacher());
         lessons.save(math);
         teachers.save(math.getTeacher());
         teachers.save(substitute);

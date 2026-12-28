@@ -1,9 +1,11 @@
 package classshift.service;
 
+import classshift.WorkingWeek;
 import classshift.model.*;
 import classshift.repository.memory.InMemoryAbsenceRepository;
 import classshift.repository.memory.InMemoryLessonRepository;
 import classshift.repository.memory.InMemoryProposalRepository;
+import classshift.repository.memory.InMemoryTeacherAvailabilityRepository;
 import classshift.repository.memory.InMemoryStudentRepository;
 import classshift.repository.memory.InMemoryNotificationRepository;
 import org.junit.jupiter.api.BeforeEach;
@@ -50,6 +52,8 @@ class ProposalApprovalServiceTest {
     private final InMemoryLessonRepository lessons = new InMemoryLessonRepository();
     private final InMemoryAbsenceRepository absences = new InMemoryAbsenceRepository();
     private final TimetableService timetable = new TimetableService(lessons, proposals);
+    private final InMemoryTeacherAvailabilityRepository workingHours = new InMemoryTeacherAvailabilityRepository();
+    private final AvailabilityService availability = new AvailabilityService(timetable, absences, workingHours);
     private final ProposalApprovalService service = serviceOn(monday);
 
     private ProposalApprovalService serviceOn(LocalDate today) {
@@ -57,7 +61,7 @@ class ProposalApprovalServiceTest {
         Clock clock = Clock.fixed(today.atStartOfDay(zone).toInstant(), zone);
         NotificationService notifications = new NotificationService(proposals,
                 new InMemoryStudentRepository(), new InMemoryNotificationRepository());
-        return new ProposalApprovalService(proposals, new ProposalValidator(timetable, absences, clock), notifications);
+        return new ProposalApprovalService(proposals, new ProposalValidator(timetable, availability, clock), notifications);
     }
 
     private Lesson lesson(String id, LocalDate date, List<Period> periods) {
@@ -67,6 +71,8 @@ class ProposalApprovalServiceTest {
 
     @BeforeEach
     void setUp() {
+        WorkingWeek.configure(workingHours, substitute, english.getTeacher(), math.getTeacher(), history.getTeacher(),
+                biology.getTeacher());
         for (Lesson lesson : List.of(english, math, history, biology)) {
             lessons.save(lesson);
         }
