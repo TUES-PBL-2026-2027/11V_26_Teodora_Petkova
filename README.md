@@ -34,7 +34,9 @@ cp -n .env.example .env
 
 Set `POSTGRES_USER` and `POSTGRES_PASSWORD` in `.env`. The database is named
 `classshift`. Set `POSTGRES_PORT` to change the host port from the default
-`5432`. The port is published only on `127.0.0.1`.
+`5432`. The port is published only on `127.0.0.1`. This development setup
+uses `POSTGRES_PORT=5433` because port 5432 was occupied. Inside the container
+PostgreSQL still uses 5432, so the commands below work with either host port.
 
 Validate the configuration without printing credentials, start the database
 and check that the service is healthy.
@@ -63,7 +65,55 @@ docker compose down
 PostgreSQL runs scripts from the read-only `database/init/` mount automatically
 only when it first initializes an empty data volume. Restarting with an existing
 volume does not apply newly added scripts or reset the database credentials.
-Apply later SQL files explicitly to an existing database.
+The named volume `postgres_data` survives `docker compose restart db` and
+`docker compose down`. Start the service again with `docker compose up -d --wait db`.
+
+### Schema and demo data
+
+Fresh volumes run `01_core_schema.sql` followed by `02_workflow_schema.sql`.
+For an older volume, check installed tables first and run **only missing scripts**
+in order. Each schema file uses its own transaction and is intended to run once.
+
+```bash
+docker compose exec db sh -c 'psql -X -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "\dt public.*"'
+docker compose exec -T db sh -c 'psql -X -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB" -f /docker-entrypoint-initdb.d/01_core_schema.sql'
+docker compose exec -T db sh -c 'psql -X -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB" -f /docker-entrypoint-initdb.d/02_workflow_schema.sql'
+```
+
+Load the optional [fictional timetable](docs/demo-scenarios.md) from the project root.
+The seed is separate from initialization. Repeating a complete load is a no-op.
+Partial or conflicting keys cause a rollback. Inspect collisions before retrying.
+
+```bash
+docker compose exec -T db sh -c 'psql -X -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB" -f -' < database/seed/demo_data.sql
+```
+
+Verify the schema with or without the demo. The script rolls back its probes.
+When demo classes are present it also checks the timetable and working hours.
+
+```bash
+docker compose exec -T db sh -c 'psql -X -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB" -f -' < database/verify_schema.sql
+```
+
+### The 14 tables
+
+| Tables | Purpose |
+| --- | --- |
+| `teachers`, `subjects`, `school_classes`, `rooms` | Named resources with text IDs |
+| `students` | School email as the primary key and a class reference |
+| `lessons`, `lesson_periods` | Recurring assignments and their distinct teaching periods |
+| `absences`, `absence_periods` | Teacher absences by date with potentially separate periods |
+| `teacher_availability`, `teacher_availability_periods` | Weekday schedules and permitted periods |
+| `proposals`, `proposal_changes` | Decisions and ordered changes, unique per original occurrence within a proposal |
+| `notifications` | One status per proposal and student |
+
+ISO weekdays run from 1 (Monday) to 7 (Sunday). Working availability uses 1–5.
+Teaching periods run from 1 to 8. Java enforces nonempty consecutive lesson blocks
+and nonempty absences. A trigger checks the source weekday, valid lesson block,
+substitute identity and destination end period when writing a change. Scheduling
+and conflict resolution stay in Java. JDBC repositories are not implemented.
+See [persistence notes](docs/workflow-persistence.md) for transaction requirements
+and the risks of editing lessons referenced by proposals.
 
 ## Development status
 
