@@ -23,7 +23,7 @@ java -cp target/classes classshift.Main
 ## Local PostgreSQL 17
 
 Run these commands from the project root with Docker Compose running. PostgreSQL
-and `psql` run inside the container. The Java tests still use in-memory repositories.
+and `psql` run inside the container. The default Java tests use in-memory repositories.
 
 On a new checkout, copy the example once and replace the sample password in
 `.env` before starting the database. Keep this file local and out of Git.
@@ -67,6 +67,38 @@ only when it first initializes an empty data volume. Restarting with an existing
 volume does not apply newly added scripts or reset the database credentials.
 The named volume `postgres_data` survives `docker compose restart db` and
 `docker compose down`. Start the service again with `docker compose up -d --wait db`.
+
+### Java tests and JDBC configuration
+
+Run the unit tests without a database from the project root.
+
+```bash
+mvn clean test
+```
+
+Java reads process environment variables. Docker Compose reads `.env` separately.
+The host-side JDBC client requires `POSTGRES_USER`, `POSTGRES_PASSWORD` and
+`POSTGRES_PORT` (the published port, currently `5433`). Optional Java overrides
+are `POSTGRES_HOST` (default `127.0.0.1`) and `POSTGRES_DB` (default `classshift`).
+Changing the Java overrides does not create or rename a Compose database.
+
+With PostgreSQL running, run the unit tests and the separate PostgreSQL test
+execution. In Bash or Zsh, use the following subshell only with a trusted,
+shell-compatible local `.env`. Quote special characters in shell values.
+
+```bash
+(
+  set -a
+  . ./.env || exit 1
+  set +a
+  mvn -Ppostgres clean test
+)
+```
+
+Alternatively, set these variables directly in the terminal or IDE and run
+`mvn -Ppostgres clean test`. The profile runs `*IT.java` tests against the configured
+database and fails if they are missing or cannot connect. See `target/postgres-reports/`.
+The connection test runs only `SELECT 1` and `SELECT current_database()`.
 
 ### Schema and demo data
 
