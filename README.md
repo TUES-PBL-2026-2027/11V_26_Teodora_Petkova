@@ -99,6 +99,10 @@ Alternatively, set these variables directly in the terminal or IDE and run
 `mvn -Ppostgres clean test`. The profile runs `*IT.java` tests against the configured
 database and fails if they are missing or cannot connect. See `target/postgres-reports/`.
 The connection test runs only `SELECT 1` and `SELECT current_database()`.
+Repository integration tests require permission to create schemas. Each test
+creates a uniquely named `classshift_it_...` schema, applies both initialization
+scripts and removes only that schema afterwards. Test connections use that schema
+exclusively, keeping the demonstration tables in `public` separate.
 
 ### Schema and demo data
 
@@ -143,7 +147,8 @@ ISO weekdays run from 1 (Monday) to 7 (Sunday). Working availability uses 1–5.
 Teaching periods run from 1 to 8. Java enforces nonempty consecutive lesson blocks
 and nonempty absences. A trigger checks the source weekday, valid lesson block,
 substitute identity and destination end period when writing a change. Scheduling
-and conflict resolution stay in Java. JDBC repositories are not implemented.
+and conflict resolution stay in Java. JDBC repositories are available for
+teachers, subjects, school classes and rooms. Application wiring is still pending.
 See [persistence notes](docs/workflow-persistence.md) for transaction requirements
 and the risks of editing lessons referenced by proposals.
 
