@@ -45,6 +45,11 @@ public class TimetableMetricsService {
     /** Returns one comparison per affected class and date, ordered by date and class ID. */
     public List<TimetableMetricsChange> compare(Proposal proposal) {
         requireValid(proposal);
+        return compareValidated(proposal);
+    }
+
+    // Package callers must validate the proposal before simulating it.
+    List<TimetableMetricsChange> compareValidated(Proposal proposal) {
         TreeSet<LocalDate> dates = new TreeSet<>();
         for (ChangeItem change : proposal.getChanges()) {
             dates.add(change.getOriginalDate());
