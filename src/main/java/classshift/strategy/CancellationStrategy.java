@@ -6,14 +6,15 @@ import classshift.model.LessonPriority;
 import classshift.model.Period;
 import classshift.model.Proposal;
 import classshift.model.ScheduledLesson;
+import classshift.model.TimetableMetrics;
 import classshift.service.ProposalValidator;
+import classshift.service.TimetableMetricsService;
 import classshift.service.TimetableService;
 
 import java.time.Clock;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.TreeSet;
 import java.util.UUID;
 
 public class CancellationStrategy implements SchedulingStrategy {
@@ -56,35 +57,20 @@ public class CancellationStrategy implements SchedulingStrategy {
             }
         }
 
-        TreeSet<Period> occupied = occupiedPeriods(remaining);
+        TimetableMetrics metrics = TimetableMetricsService.calculate(remaining);
         List<Period> freed = affected.getLesson().getPeriods();
         // Existing gaps alone do not justify moving a lesson.
-        if (occupied.isEmpty() || freed.getFirst().compareTo(occupied.first()) <= 0
-                || freed.getLast().compareTo(occupied.last()) >= 0) {
+        if (remaining.isEmpty() || freed.getFirst().getNumber() <= metrics.getFirstOccupiedPeriod()
+                || freed.getLast().getNumber() >= metrics.getLastOccupiedPeriod()) {
             return results;
         }
 
-        int gaps = internalGaps(occupied);
+        int gaps = metrics.getInternalGapCount();
         addCompaction(results, proposal, remaining, remaining.getLast(), gaps);
         if (remaining.size() > 1) {
             addCompaction(results, proposal, remaining, remaining.getFirst(), gaps);
         }
         return results;
-    }
-
-    private TreeSet<Period> occupiedPeriods(List<ScheduledLesson> day) {
-        TreeSet<Period> occupied = new TreeSet<>();
-        for (ScheduledLesson lesson : day) {
-            occupied.addAll(lesson.getPeriods());
-        }
-        return occupied;
-    }
-
-    private int internalGaps(TreeSet<Period> occupied) {
-        if (occupied.isEmpty()) {
-            return 0;
-        }
-        return occupied.last().getNumber() - occupied.first().getNumber() + 1 - occupied.size();
     }
 
     private void addCompaction(List<Proposal> results, Proposal fallback, List<ScheduledLesson> remaining,
@@ -110,7 +96,7 @@ public class CancellationStrategy implements SchedulingStrategy {
         List<ScheduledLesson> day = new ArrayList<>(remaining);
         day.remove(candidate);
         day.add(new ScheduledLesson(move));
-        if (internalGaps(occupiedPeriods(day)) < gaps) {
+        if (TimetableMetricsService.calculate(day).getInternalGapCount() < gaps) {
             results.add(compacted);
         }
     }
