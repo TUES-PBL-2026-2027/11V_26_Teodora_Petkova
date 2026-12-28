@@ -16,7 +16,7 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.*;
 
 class BasicJdbcRepositoriesIT {
-    private final PostgresTestSchema database = new PostgresTestSchema();
+    private final IsolatedPostgresSchema database = new IsolatedPostgresSchema();
 
     @BeforeEach
     void setUp() throws SQLException, IOException {

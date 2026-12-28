@@ -1,14 +1,14 @@
 # ClassShift demonstration scenarios
 
-Load the [optional seed](../README.md#schema-and-demo-data) first. These are
-expected outcomes based on the weekly data and Java rules. The PostgreSQL integration tests use an isolated copy of the seed to generate
-alternatives, approve a cancellation with compaction and verify the resulting
-timetable and notifications.
+Run the [PostgreSQL demonstration](../README.md#runnable-postgresql-demonstration)
+to see the ranked alternatives and the first approval. The demo and workflow
+tests each load an isolated copy of the seed. For manual exploration in
+`public`, load the [optional seed](../README.md#schema-and-demo-data) first.
 
 ## Setup
 
-Choose the next Monday on or after today in the application's local time zone.
-For a Java date use `LocalDate.now(clock).with(TemporalAdjusters.nextOrSame(DayOfWeek.MONDAY))`.
+Choose the next Monday strictly after today in the application's local time zone.
+For a Java date use `LocalDate.now(clock).with(TemporalAdjusters.next(DayOfWeek.MONDAY))`.
 Use the following day for Tuesday. For independent runs choose a week with no
 other absences or approved changes affecting the example.
 

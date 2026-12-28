@@ -12,16 +12,16 @@ import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.UUID;
 
-/** Every test connection sees only its own schema, even across repository instances. */
-final class PostgresTestSchema extends ConnectionFactory implements AutoCloseable {
+/** Every connection sees only its own schema, even across repository instances. */
+public final class IsolatedPostgresSchema extends ConnectionFactory implements AutoCloseable {
     private final String schema = "classshift_it_" + UUID.randomUUID().toString().replace("-", "");
     private boolean created;
 
-    PostgresTestSchema() {
+    public IsolatedPostgresSchema() {
         super(DatabaseConfig.fromEnvironment());
     }
 
-    void initialize() throws SQLException, IOException {
+    public void initialize() throws SQLException, IOException {
         // The identifier is generated locally and contains only letters, digits and underscores.
         try (Connection connection = super.openConnection();
              Statement statement = connection.createStatement()) {
@@ -35,11 +35,11 @@ final class PostgresTestSchema extends ConnectionFactory implements AutoCloseabl
         }
     }
 
-    void loadDemo() throws IOException, SQLException {
+    public void loadDemo() throws IOException, SQLException {
         String seed = Files.readString(Path.of("database/seed/demo_data.sql"));
         String isolated = seed.replace("public.%I", schema + ".%I");
         if (isolated.contains("public.")) {
-            throw new SQLException("Seed must target only the test schema.");
+            throw new SQLException("Seed must target only the isolated schema.");
         }
         try (Connection connection = openConnection();
              Statement statement = connection.createStatement()) {
@@ -53,7 +53,7 @@ final class PostgresTestSchema extends ConnectionFactory implements AutoCloseabl
         try {
             connection.setSchema(schema);
             if (!schema.equals(connection.getSchema())) {
-                throw new SQLException("Isolated test schema is unavailable");
+                throw new SQLException("Isolated schema is unavailable");
             }
             return connection;
         } catch (SQLException failure) {
@@ -62,7 +62,7 @@ final class PostgresTestSchema extends ConnectionFactory implements AutoCloseabl
             } catch (SQLException closeFailure) {
                 failure.addSuppressed(closeFailure);
             }
-            throw new DatabaseException("Could not select the test schema.", failure);
+            throw new DatabaseException("Could not select the isolated schema.", failure);
         }
     }
 

@@ -23,7 +23,7 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.*;
 
 class JdbcTimetableRepositoriesIT {
-    private final PostgresTestSchema database = new PostgresTestSchema();
+    private final IsolatedPostgresSchema database = new IsolatedPostgresSchema();
     private final JdbcLessonRepository lessons = new JdbcLessonRepository(database);
     private final JdbcAbsenceRepository absences = new JdbcAbsenceRepository(database);
     private final Teacher teacher = new Teacher("T1", "Иван Петров");

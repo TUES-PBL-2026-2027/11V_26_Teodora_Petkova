@@ -11,15 +11,16 @@ import java.io.IOException;
 import java.sql.SQLException;
 import java.time.Clock;
 import java.time.LocalDate;
-import java.time.ZoneOffset;
+import java.time.DayOfWeek;
+import java.time.temporal.TemporalAdjusters;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 
 class JdbcNotificationRepositoryIT {
-    private final PostgresTestSchema database = new PostgresTestSchema();
-    private final LocalDate monday = LocalDate.of(2027, 1, 11);
-    private final Clock clock = Clock.fixed(monday.atStartOfDay().toInstant(ZoneOffset.UTC), ZoneOffset.UTC);
+    private final IsolatedPostgresSchema database = new IsolatedPostgresSchema();
+    private final Clock clock = Clock.systemDefaultZone();
+    private final LocalDate monday = LocalDate.now(clock).with(TemporalAdjusters.next(DayOfWeek.MONDAY));
     private final JdbcApplication app = new JdbcApplication(database, clock);
     private Lesson math;
     private List<Student> students;
@@ -128,15 +129,13 @@ class JdbcNotificationRepositoryIT {
         ScheduledLesson source = app.getAffectedLessons().findAffectedLessons(absence).getFirst();
         AffectedLesson affected = app.getAffectedLessons().assignPriority(source, LessonPriority.OPTIONAL);
         List<Proposal> options = app.getGenerator().generateProposals(affected);
-        Proposal compact = null;
-        for (Proposal option : options) {
-            if (option.getChanges().size() == 2 && option.getChanges().contains(ChangeItem.cancel(affected))) {
-                compact = option;
-                break;
-            }
-        }
-        assertNotNull(compact);
-        assertEquals(1, app.getRanking().rank(List.of(compact)).size());
+        List<ScoredProposal> ranked = app.getRanking().rank(options);
+        assertEquals(options.size(), ranked.size());
+        assertEquals(List.of(4, 4, 10, 10, 10, 10, 10, 10, 30, 30, 65),
+                ranked.stream().map(option -> option.getScore().getTotalPenalty()).toList());
+        Proposal compact = ranked.getFirst().getProposal();
+        assertTrue(compact.getChanges().contains(ChangeItem.cancel(affected)));
+        assertEquals("DEMO_11A_1_CS", compact.getChanges().getLast().getLesson().getId());
         app.getApproval().savePending(compact);
         assertTrue(app.getNotifications().findAll().isEmpty());
         JdbcApplication reviewer = new JdbcApplication(database, clock);
@@ -160,6 +159,11 @@ class JdbcNotificationRepositoryIT {
         for (ScheduledLesson item : effective) {
             assertNotEquals(math, item.getLesson());
         }
+        List<ScheduledLesson> classDay = effective.stream()
+                .filter(item -> item.getLesson().getSchoolClass().equals(math.getSchoolClass())).toList();
+        assertEquals(2, classDay.size());
+        assertEquals("DEMO_11A_1_CS", classDay.getLast().getLesson().getId());
+        assertEquals(math.getPeriods(), classDay.getLast().getPeriods());
         assertEquals(8, reader.getTimetable().getTimetable(monday.plusWeeks(1)).size());
     }
 }

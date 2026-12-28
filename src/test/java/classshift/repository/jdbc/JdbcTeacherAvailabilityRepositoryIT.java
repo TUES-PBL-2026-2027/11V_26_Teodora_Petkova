@@ -18,7 +18,7 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.*;
 
 class JdbcTeacherAvailabilityRepositoryIT {
-    private final PostgresTestSchema database = new PostgresTestSchema();
+    private final IsolatedPostgresSchema database = new IsolatedPostgresSchema();
     private final JdbcTeacherAvailabilityRepository hours = new JdbcTeacherAvailabilityRepository(database);
     private final Teacher maria = new Teacher("T1", "Мария Иванова");
     private final Teacher ivan = new Teacher("T2", "Иван Петров");

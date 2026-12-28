@@ -99,18 +99,20 @@ Alternatively, set these variables directly in the terminal or IDE and run
 `mvn -Ppostgres clean test`. The profile runs `*IT.java` tests against the configured
 database and fails if they are missing or cannot connect. See `target/postgres-reports/`.
 The connection test runs only `SELECT 1` and `SELECT current_database()`.
-Repository integration tests require permission to create schemas. Each test
+Repository and workflow integration tests require permission to create schemas. Each test
 creates a uniquely named `classshift_it_...` schema, applies both initialization
 scripts and removes only that schema afterwards. Test connections use that schema
 exclusively, keeping the demonstration tables in `public` separate.
 
-### JDBC application
+### Runnable PostgreSQL demonstration
 
-After compiling and initializing the schema, use the same environment variables
-to run a read-only check of the weekly timetable. This example uses the standard
-local Maven cache on macOS or Linux.
+From the project root, with the trusted `.env` described above, run the following
+on macOS or Linux using the standard local Maven cache. The database user needs
+permission to create schemas. No manual seed load is required.
 
 ```bash
+docker compose up -d --wait db
+mvn clean package
 (
   set -a
   . ./.env || exit 1
@@ -118,6 +120,17 @@ local Maven cache on macOS or Linux.
   java -cp "target/classes:$HOME/.m2/repository/org/postgresql/postgresql/42.7.5/postgresql-42.7.5.jar" classshift.Main --postgres
 )
 ```
+
+The demo loads `database/seed/demo_data.sql` into a fresh isolated schema, registers
+the mathematics teacher's absence for periods 3–4 next Monday and finds the
+affected lesson in 11А. It ranks the alternatives for an OPTIONAL lesson and
+approves the first one. A new application instance reads back the timetable and
+notifications. Expect 11 alternatives, a day ending after period 4, five pending
+notifications and zero new notifications on retry. No email is sent.
+
+The schema is dropped on exit, including when an exception interrupts the demo.
+You can repeat the command without changing the tables in `public`. The manual
+seed command below is for exploring the data separately in `public`.
 
 `new JdbcApplication(connections, clock)` wires all ten repositories to the
 timetable, absence analysis, scheduling, ranking, approval and notification

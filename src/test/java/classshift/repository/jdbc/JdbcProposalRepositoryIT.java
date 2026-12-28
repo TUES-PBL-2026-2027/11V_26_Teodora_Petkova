@@ -15,7 +15,7 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.*;
 
 class JdbcProposalRepositoryIT {
-    private final PostgresTestSchema database = new PostgresTestSchema();
+    private final IsolatedPostgresSchema database = new IsolatedPostgresSchema();
     private final JdbcProposalRepository proposals = new JdbcProposalRepository(database);
     private final JdbcLessonRepository lessons = new JdbcLessonRepository(database);
     private final LocalDate monday = LocalDate.of(2027, 1, 11);
