@@ -7,8 +7,10 @@ import classshift.repository.memory.InMemoryProposalRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import java.time.Clock;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -269,5 +271,132 @@ class ProposalValidatorTest {
         conflicting.approve();
         proposals.save(conflicting);
         assertError(validator.validate(proposal(earlier)), "Multiple approved changes");
+    }
+
+    private ProposalValidator validatorOn(LocalDate today) {
+        ZoneId zone = ZoneId.of("Europe/Sofia");
+        Clock clock = Clock.fixed(today.atStartOfDay(zone).toInstant(), zone);
+        return new ProposalValidator(timetable, absences, clock);
+    }
+
+    @Test
+    void approvalRechecksNewAbsenceDuringSecondPeriod() {
+        ProposalValidator check = validatorOn(monday);
+        Proposal candidate = proposal(substitute);
+        assertTrue(check.validateForApproval(candidate).isValid());
+        absences.save(new Absence("A1", elena, monday, List.of(new Period(4))));
+        assertError(check.validateForApproval(candidate), "Elena is absent");
+        assertEquals(ProposalStatus.PENDING, candidate.getStatus());
+    }
+
+    @Test
+    void pendingAlternativesCoexistUntilOneIsApproved() {
+        ProposalValidator check = validatorOn(monday);
+        Proposal cover = proposal(substitute);
+        Proposal cancellation = new Proposal("P2", monday, List.of(cancel));
+        proposals.save(cover);
+        proposals.save(cancellation);
+        assertTrue(check.validateForApproval(cover).isValid());
+        assertTrue(check.validateForApproval(cancellation).isValid());
+
+        cover.approve();
+        proposals.save(cover);
+        assertError(check.validateForApproval(cancellation), "changed lesson L1");
+        assertEquals(ProposalStatus.PENDING, cancellation.getStatus());
+    }
+
+    @Test
+    void newlyApprovedSubstitutionReservesTeacherRoomAndClassAtDestination() {
+        ProposalValidator check = validatorOn(monday);
+        Proposal candidate = proposal(ChangeItem.move(a, tuesday, lab, third));
+        assertTrue(check.validateForApproval(candidate).isValid());
+        approve(ChangeItem.substitute(b, maria, tuesday, lab, third));
+        ValidationResult result = check.validateForApproval(candidate);
+        assertError(result, "Teacher conflict");
+        assertError(result, "Room conflict");
+        assertError(result, "School class conflict");
+    }
+
+    @Test
+    void approvalDetectsChangedWeeklyLessonDespiteSameId() {
+        ProposalValidator check = validatorOn(monday);
+        Proposal candidate = proposal(cancel);
+        assertTrue(check.validateForApproval(candidate).isValid());
+        lessons.save(new Lesson("L1", DayOfWeek.MONDAY, maria, math.getSubject(), group, lab, early));
+        assertError(check.validateForApproval(candidate), "changed lesson L1");
+    }
+
+    @Test
+    void approvalValidatesCoordinatedChangesTogether() {
+        ProposalValidator check = validatorOn(monday);
+        assertTrue(check.validateForApproval(proposal(earlier, cancel)).isValid());
+        assertTrue(check.validateForApproval(proposal(cancel, earlier)).isValid());
+        addTuesdayLesson(maria, room, group);
+        AffectedLesson partner = new AffectedLesson(lessons.findById("L3"), tuesday, LessonPriority.REQUIRED);
+        Proposal swap = proposal(ChangeItem.move(a, tuesday, room, third),
+                ChangeItem.move(partner, monday, room, third));
+        assertTrue(check.validateForApproval(swap).isValid());
+    }
+
+    @Test
+    void approvalUsesCurrentLocalDateEvenWhenDestinationIsStillUpcoming() {
+        Proposal candidate = proposal(ChangeItem.move(a, tuesday.plusDays(1), lab, third));
+        assertTrue(validatorOn(monday).validateForApproval(candidate).isValid());
+        ValidationResult expired = validatorOn(tuesday).validateForApproval(candidate);
+        assertError(expired, "past");
+        assertError(expired, monday.toString());
+        assertError(validatorOn(tuesday).validateForApproval(proposal(cancel)), "past");
+    }
+
+    @Test
+    void approvalChecksPastAndWeekendDestinationsEvenWithValidSource() {
+        ProposalValidator check = validatorOn(monday);
+        Proposal past = proposal(ChangeItem.move(a, monday.minusDays(3), lab, third));
+        assertError(check.validateForApproval(past), "past");
+        for (LocalDate day : List.of(monday.plusDays(5), monday.plusDays(6))) {
+            Proposal weekend = proposal(ChangeItem.move(a, day, lab, third));
+            ValidationResult result = check.validateForApproval(weekend);
+            assertError(result, "weekend");
+            assertError(result, day.toString());
+        }
+    }
+
+    @Test
+    void weekendCancellationCannotBeApproved() {
+        LocalDate saturday = monday.plusDays(5);
+        Lesson weekend = new Lesson("L4", DayOfWeek.SATURDAY, maria, math.getSubject(), group, room, early);
+        lessons.save(weekend);
+        AffectedLesson source = new AffectedLesson(weekend, saturday, LessonPriority.OPTIONAL);
+        assertError(validatorOn(monday).validateForApproval(proposal(ChangeItem.cancel(source))), "weekend");
+    }
+
+    @Test
+    void approvalRequiresPendingStatus() {
+        ProposalValidator check = validatorOn(monday);
+        Proposal approved = proposal(cancel);
+        Proposal rejected = proposal(substitute);
+        approved.approve();
+        rejected.reject();
+        assertError(check.validateForApproval(approved), "pending");
+        assertError(check.validateForApproval(rejected), "pending");
+        assertEquals(ProposalStatus.APPROVED, approved.getStatus());
+        assertEquals(ProposalStatus.REJECTED, rejected.getStatus());
+    }
+
+    @Test
+    void approvalCheckDoesNotSaveOrApplyChanges() {
+        Proposal candidate = proposal(cancel, earlier);
+        proposals.save(candidate);
+        Absence absence = new Absence("A", maria, monday, early);
+        absences.save(absence);
+        assertTrue(validatorOn(monday).validateForApproval(candidate).isValid());
+        assertEquals(ProposalStatus.PENDING, candidate.getStatus());
+        assertEquals(List.of(cancel, earlier), candidate.getChanges());
+        assertEquals(List.of(candidate), proposals.findAll());
+        assertSame(candidate, proposals.findById("P"));
+        assertEquals(List.of(absence), absences.findAll());
+        assertEquals(List.of(math, language), lessons.findAll());
+        assertTrue(timetable.isUnchanged(a));
+        assertTrue(timetable.isUnchanged(b));
     }
 }

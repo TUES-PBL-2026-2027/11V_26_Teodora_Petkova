@@ -2,7 +2,9 @@ package classshift.service;
 
 import classshift.model.*;
 import classshift.repository.AbsenceRepository;
+import classshift.strategy.SchedulingStrategy;
 
+import java.time.Clock;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -16,13 +18,28 @@ import java.util.TreeSet;
 public class ProposalValidator {
     private final TimetableService timetable;
     private final AbsenceRepository absences;
+    private final Clock clock;
 
     public ProposalValidator(TimetableService timetable, AbsenceRepository absences) {
+        this(timetable, absences, Clock.systemDefaultZone());
+    }
+
+    public ProposalValidator(TimetableService timetable, AbsenceRepository absences, Clock clock) {
         this.timetable = timetable;
         this.absences = absences;
+        this.clock = clock;
     }
 
     public ValidationResult validate(Proposal proposal) {
+        return validate(proposal, false);
+    }
+
+    /** Recheck the latest timetable and absences, including the eligibility of every lesson date. */
+    public ValidationResult validateForApproval(Proposal proposal) {
+        return validate(proposal, true);
+    }
+
+    private ValidationResult validate(Proposal proposal, boolean forApproval) {
         if (proposal.getStatus() != ProposalStatus.PENDING) {
             return new ValidationResult(List.of("Only pending proposals can be validated."));
         }
@@ -33,6 +50,19 @@ public class ProposalValidator {
             dates.add(change.getOriginalDate());
             if (change.getType() != ChangeType.CANCEL) {
                 dates.add(change.getProposedDate());
+            }
+        }
+
+        if (forApproval) {
+            LocalDate today = LocalDate.now(clock);
+            for (LocalDate date : dates) {
+                if (!SchedulingStrategy.isTeachingDate(date, today)) {
+                    String reason = date.isBefore(today) ? "in the past" : "on a weekend";
+                    errors.add("Cannot approve changes for " + date + ": the lesson date is " + reason + ".");
+                }
+            }
+            if (!errors.isEmpty()) {
+                return new ValidationResult(errors);
             }
         }
 
