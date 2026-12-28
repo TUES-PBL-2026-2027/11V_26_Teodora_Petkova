@@ -13,8 +13,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.sql.Connection;
 import java.sql.SQLException;
 import java.sql.Statement;
@@ -105,11 +103,7 @@ class JdbcTimetableRepositoriesIT {
 
     @Test
     void loadsDemoTimetableAndFiltersJoinedLessons() throws IOException, SQLException {
-        // Redirect the seed's explicit public targets to this connection's isolated schema.
-        String seed = Files.readString(Path.of("database/seed/demo_data.sql"));
-        String isolatedSeed = seed.replace("public.%I", "%I");
-        assertFalse(isolatedSeed.contains("public."));
-        execute(isolatedSeed);
+        database.loadDemo();
         List<Lesson> all = lessons.findAll();
         assertEquals(45, all.size());
         int periods = 0;

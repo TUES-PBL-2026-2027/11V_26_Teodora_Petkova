@@ -1,8 +1,9 @@
 # ClassShift demonstration scenarios
 
 Load the [optional seed](../README.md#schema-and-demo-data) first. These are
-expected outcomes based on the weekly data and Java rules. The Java strategies
-have not been run against PostgreSQL. JDBC repositories are still pending.
+expected outcomes based on the weekly data and Java rules. The PostgreSQL integration tests use an isolated copy of the seed to generate
+alternatives, approve a cancellation with compaction and verify the resulting
+timetable and notifications.
 
 ## Setup
 

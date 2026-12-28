@@ -25,6 +25,22 @@ targets within a proposal. Java must ensure the list is nonempty.
    A missing parent means no entry. An existing parent with no child rows maps
    to an empty period list. Save the parent and its periods in one transaction.
 
+## JDBC writes and retries
+
+`JdbcProposalRepository.save` inserts the parent and ordered changes in one
+transaction. An existing row is locked before checking its contents. A pending
+draft can be replaced while pending. A decision must keep the original creation
+date and changes. Repeating an identical decision is safe. A failed change write
+rolls back the parent and all changes, including any previous draft deletion.
+
+The approval service commits the decision before generating notifications.
+Each notification is a separate write. If generation fails, retry
+`NotificationService.generatePending(proposalId)`. It skips existing recipients,
+including SENT and FAILED entries. The unique proposal and student pair also
+prevents duplicate rows. A notification ID keeps its original recipient and
+proposal. Final statuses cannot be reversed. Reading the joined rows restores
+local object state without sending messages or triggering the approval service.
+
 ## Integrity boundaries
 
 The change trigger checks source-dependent construction rules when a change is

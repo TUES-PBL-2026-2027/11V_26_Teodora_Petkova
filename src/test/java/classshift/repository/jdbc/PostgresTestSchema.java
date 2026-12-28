@@ -35,6 +35,18 @@ final class PostgresTestSchema extends ConnectionFactory implements AutoCloseabl
         }
     }
 
+    void loadDemo() throws IOException, SQLException {
+        String seed = Files.readString(Path.of("database/seed/demo_data.sql"));
+        String isolated = seed.replace("public.%I", schema + ".%I");
+        if (isolated.contains("public.")) {
+            throw new SQLException("Seed must target only the test schema.");
+        }
+        try (Connection connection = openConnection();
+             Statement statement = connection.createStatement()) {
+            statement.execute(isolated);
+        }
+    }
+
     @Override
     public Connection openConnection() {
         Connection connection = super.openConnection();

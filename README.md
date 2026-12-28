@@ -104,6 +104,26 @@ creates a uniquely named `classshift_it_...` schema, applies both initialization
 scripts and removes only that schema afterwards. Test connections use that schema
 exclusively, keeping the demonstration tables in `public` separate.
 
+### JDBC application
+
+After compiling and initializing the schema, use the same environment variables
+to run a read-only check of the weekly timetable. This example uses the standard
+local Maven cache on macOS or Linux.
+
+```bash
+(
+  set -a
+  . ./.env || exit 1
+  set +a
+  java -cp "target/classes:$HOME/.m2/repository/org/postgresql/postgresql/42.7.5/postgresql-42.7.5.jar" classshift.Main --postgres
+)
+```
+
+`new JdbcApplication(connections, clock)` wires all ten repositories to the
+timetable, absence analysis, scheduling, ranking, approval and notification
+services. The default launcher still works without a database. Services also
+accept in-memory repositories through their existing constructors.
+
 ### Schema and demo data
 
 Fresh volumes run `01_core_schema.sql` followed by `02_workflow_schema.sql`.
@@ -149,11 +169,12 @@ and nonempty absences. A trigger checks the source weekday, valid lesson block,
 substitute identity and destination end period when writing a change. Scheduling
 and conflict resolution stay in Java. JDBC repositories are available for
 teachers, subjects, school classes, rooms, students, weekly teacher availability,
-recurring lessons and dated absences. Lessons and absences are saved with all
+recurring lessons, dated absences, proposals and notifications.
+Lessons and absences are saved with all
 their periods in one transaction. Referenced lessons allow only unchanged saves.
 Saving a student updates the class for the exact email address. Saving availability
 replaces a single weekday's periods in one transaction. An empty list keeps the
-weekday entry. Application wiring is still pending.
+weekday entry. Approval creates local pending notifications. No email is sent.
 See [persistence notes](docs/workflow-persistence.md) for transaction requirements
 and the risks of editing lessons referenced by proposals.
 
