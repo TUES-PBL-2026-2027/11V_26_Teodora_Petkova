@@ -148,7 +148,9 @@ Teaching periods run from 1 to 8. Java enforces nonempty consecutive lesson bloc
 and nonempty absences. A trigger checks the source weekday, valid lesson block,
 substitute identity and destination end period when writing a change. Scheduling
 and conflict resolution stay in Java. JDBC repositories are available for
-teachers, subjects, school classes, rooms, students and weekly teacher availability.
+teachers, subjects, school classes, rooms, students, weekly teacher availability,
+recurring lessons and dated absences. Lessons and absences are saved with all
+their periods in one transaction. Referenced lessons allow only unchanged saves.
 Saving a student updates the class for the exact email address. Saving availability
 replaces a single weekday's periods in one transaction. An empty list keeps the
 weekday entry. Application wiring is still pending.

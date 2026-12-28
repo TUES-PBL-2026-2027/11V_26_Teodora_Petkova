@@ -32,8 +32,13 @@ written. Scheduling, current availability and approval decisions stay in Java.
 There are no historical snapshots. Editing a referenced weekly lesson or its
 periods later can change the meaning of existing proposals and notifications,
 or prevent reconstruction (for example after a weekday or duration change).
-Review dependent proposals before editing a recurring lesson. Surface invalid
-stored data on load instead of silently adjusting it.
+For any proposal status, JdbcLessonRepository.save rejects changes to the weekday,
+teacher, subject, class, room or periods of a referenced lesson. Saving the same
+values again is a no-op. To keep the reference check valid until commit, each
+lesson save takes a PostgreSQL SHARE lock on proposal_changes. This temporarily
+blocks writes to that table, including changes concerning other lessons.
+Direct SQL edits bypass this repository protection. There is no timetable versioning.
+Missing periods and invalid lesson blocks fail on load.
 
 The current approval workflow assumes one administrator acting sequentially.
 Concurrent approval will need a transaction with coordinated locking or
