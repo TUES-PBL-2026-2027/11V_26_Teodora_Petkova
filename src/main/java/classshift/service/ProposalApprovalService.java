@@ -15,10 +15,13 @@ import java.util.List;
 public class ProposalApprovalService {
     private final ProposalRepository proposals;
     private final ProposalValidator validator;
+    private final NotificationService notifications;
 
-    public ProposalApprovalService(ProposalRepository proposals, ProposalValidator validator) {
+    public ProposalApprovalService(ProposalRepository proposals, ProposalValidator validator,
+                                   NotificationService notifications) {
         this.proposals = proposals;
         this.validator = validator;
+        this.notifications = java.util.Objects.requireNonNull(notifications, "notifications");
     }
 
     /** Submit a new proposal without overwriting an existing review or decision. */
@@ -43,6 +46,13 @@ public class ProposalApprovalService {
         requireValid(proposal);
         proposal.approve();
         proposals.save(proposal);
+        // Approval is already persisted. Retry only notification generation if it fails.
+        try {
+            notifications.generatePending(id);
+        } catch (RuntimeException failure) {
+            System.getLogger(ProposalApprovalService.class.getName()).log(System.Logger.Level.WARNING,
+                    "Proposal " + id + " was approved. Retry notification generation for this ID.", failure);
+        }
         return proposal;
     }
 

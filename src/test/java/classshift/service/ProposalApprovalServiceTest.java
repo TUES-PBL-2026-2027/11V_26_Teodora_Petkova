@@ -4,6 +4,8 @@ import classshift.model.*;
 import classshift.repository.memory.InMemoryAbsenceRepository;
 import classshift.repository.memory.InMemoryLessonRepository;
 import classshift.repository.memory.InMemoryProposalRepository;
+import classshift.repository.memory.InMemoryStudentRepository;
+import classshift.repository.memory.InMemoryNotificationRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -53,7 +55,9 @@ class ProposalApprovalServiceTest {
     private ProposalApprovalService serviceOn(LocalDate today) {
         ZoneId zone = ZoneId.of("Europe/Sofia");
         Clock clock = Clock.fixed(today.atStartOfDay(zone).toInstant(), zone);
-        return new ProposalApprovalService(proposals, new ProposalValidator(timetable, absences, clock));
+        NotificationService notifications = new NotificationService(proposals,
+                new InMemoryStudentRepository(), new InMemoryNotificationRepository());
+        return new ProposalApprovalService(proposals, new ProposalValidator(timetable, absences, clock), notifications);
     }
 
     private Lesson lesson(String id, LocalDate date, List<Period> periods) {
