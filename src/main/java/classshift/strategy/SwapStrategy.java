@@ -37,7 +37,7 @@ public class SwapStrategy implements SchedulingStrategy {
         LocalDate original = affected.getOriginalDate();
         int daysUntilFriday = DayOfWeek.FRIDAY.getValue() - original.getDayOfWeek().getValue();
         // Both directions of a swap change the original day.
-        if (original.isBefore(today) || daysUntilFriday < 0) {
+        if (!SchedulingStrategy.isTeachingDate(original, today)) {
             return result;
         }
 
@@ -46,7 +46,7 @@ public class SwapStrategy implements SchedulingStrategy {
             List<ScheduledLesson> day;
             try {
                 day = timetable.getTimetable(date);
-            } catch (IllegalStateException conflict) {
+            } catch (TimetableService.ConflictingApprovalsException conflict) {
                 // An ambiguous source rules out every swap, otherwise skip only this day.
                 if (date.equals(original)) {
                     return result;

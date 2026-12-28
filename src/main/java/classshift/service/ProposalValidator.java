@@ -40,7 +40,7 @@ public class ProposalValidator {
         for (LocalDate date : dates) {
             try {
                 days.put(date, new ArrayList<>(timetable.getTimetable(date)));
-            } catch (IllegalStateException conflict) {
+            } catch (TimetableService.ConflictingApprovalsException conflict) {
                 errors.add("Cannot validate " + date + ". " + conflict.getMessage());
             }
         }

@@ -7,8 +7,10 @@ import classshift.strategy.SubstitutionStrategy;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import java.time.Clock;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -40,7 +42,9 @@ class SchedulingTest {
     private final TimetableService timetable = new TimetableService(lessons, proposals);
     private final AvailabilityService availability = new AvailabilityService(timetable, absences);
     private final AffectedLessonService detection = new AffectedLessonService(lessons, proposals);
-    private final SubstitutionStrategy strategy = new SubstitutionStrategy(teachers, timetable, availability);
+    private final Clock clock = Clock.fixed(monday.atStartOfDay().toInstant(ZoneOffset.UTC), ZoneOffset.UTC);
+    private final ProposalValidator validator = new ProposalValidator(timetable, absences);
+    private final SubstitutionStrategy strategy = new SubstitutionStrategy(teachers, timetable, availability, clock);
 
     @BeforeEach
     void setUp() {
@@ -372,7 +376,7 @@ class SchedulingTest {
 
     @Test
     void generatorCombinesDifferentStrategiesInOrder() {
-        ProposalGenerator generator = new ProposalGenerator(List.of(new TestStrategy(), strategy));
+        ProposalGenerator generator = new ProposalGenerator(List.of(new TestStrategy(), strategy), validator, clock);
         List<Proposal> result = generator.generateProposals(affected);
         assertEquals(2, result.size());
         assertEquals("Test", result.get(0).getId());
@@ -381,6 +385,6 @@ class SchedulingTest {
 
     @Test
     void generatorAcceptsEmptyStrategyList() {
-        assertTrue(new ProposalGenerator(List.of()).generateProposals(affected).isEmpty());
+        assertTrue(new ProposalGenerator(List.of(), validator, clock).generateProposals(affected).isEmpty());
     }
 }

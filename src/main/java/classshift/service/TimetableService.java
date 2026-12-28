@@ -12,6 +12,12 @@ import java.util.List;
 import java.util.Map;
 
 public class TimetableService {
+    public static class ConflictingApprovalsException extends IllegalStateException {
+        private ConflictingApprovalsException(String key) {
+            super("Multiple approved changes for " + key);
+        }
+    }
+
     private final LessonRepository lessons;
     private final ProposalRepository proposals;
 
@@ -33,7 +39,10 @@ public class TimetableService {
                 boolean leaves = date.equals(change.getOriginalDate());
                 boolean arrives = date.equals(change.getProposedDate());
                 if (previous != null && (leaves || arrives || date.equals(previous.getProposedDate()))) {
-                    throw new IllegalStateException("Multiple approved changes for " + key);
+                    ConflictingApprovalsException conflict = new ConflictingApprovalsException(key);
+                    System.getLogger(TimetableService.class.getName()).log(System.Logger.Level.WARNING,
+                            conflict.getMessage());
+                    throw conflict;
                 }
                 if (leaves) {
                     weekly.remove(change.getLesson());

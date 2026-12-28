@@ -34,7 +34,8 @@ public class CancellationStrategy implements SchedulingStrategy {
     @Override
     public List<Proposal> generateProposals(AffectedLesson affected) {
         LocalDate today = LocalDate.now(clock);
-        if (affected.getPriority() == LessonPriority.REQUIRED || affected.getOriginalDate().isBefore(today)) {
+        if (affected.getPriority() == LessonPriority.REQUIRED
+                || !SchedulingStrategy.isTeachingDate(affected.getOriginalDate(), today)) {
             return List.of();
         }
 

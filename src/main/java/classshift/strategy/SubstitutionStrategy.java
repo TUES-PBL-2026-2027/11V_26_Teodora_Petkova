@@ -5,18 +5,26 @@ import classshift.repository.TeacherRepository;
 import classshift.service.AvailabilityService;
 import classshift.service.TimetableService;
 
+import java.time.Clock;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
 public class SubstitutionStrategy implements SchedulingStrategy {
+    private final Clock clock;
     private final TeacherRepository teachers;
     private final TimetableService timetable;
     private final AvailabilityService availability;
 
     public SubstitutionStrategy(TeacherRepository teachers, TimetableService timetable,
                                 AvailabilityService availability) {
+        this(teachers, timetable, availability, Clock.systemDefaultZone());
+    }
+
+    public SubstitutionStrategy(TeacherRepository teachers, TimetableService timetable,
+                                AvailabilityService availability, Clock clock) {
+        this.clock = clock;
         this.teachers = teachers;
         this.timetable = timetable;
         this.availability = availability;
@@ -29,7 +37,8 @@ public class SubstitutionStrategy implements SchedulingStrategy {
         LocalDate date = affected.getOriginalDate();
         List<Period> periods = lesson.getPeriods();
 
-        if (!timetable.isUnchanged(affected)
+        LocalDate today = LocalDate.now(clock);
+        if (!SchedulingStrategy.isTeachingDate(date, today) || !timetable.isUnchanged(affected)
                 || !availability.isRoomAvailable(lesson.getRoom(), date, periods, affected)
                 || !availability.isSchoolClassAvailable(lesson.getSchoolClass(), date, periods, affected)) {
             return result;
@@ -41,7 +50,7 @@ public class SubstitutionStrategy implements SchedulingStrategy {
                 continue;
             }
             ChangeItem change = ChangeItem.substitute(affected, candidate, date, lesson.getRoom(), periods.get(0));
-            result.add(new Proposal(UUID.randomUUID().toString(), LocalDate.now(), List.of(change)));
+            result.add(new Proposal(UUID.randomUUID().toString(), today, List.of(change)));
         }
         return result;
     }
